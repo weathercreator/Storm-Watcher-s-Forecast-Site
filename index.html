@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Storm Watcher</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <!-- Leaflet CSS -->
+  <link
+    rel="stylesheet"
+    href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9CjU="
+    crossorigin=""
+  />
+  <style>
+    :root {
+      --bg: #0b1220;
+      --card: #121a2b;
+      --accent: #4cc3ff;
+      --text: #e8f1ff;
+      --muted: #a9b6cc;
+      --danger: #ff6b6b;
+      --success: #5ad37a;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+      background: radial-gradient(1200px 800px at 70% 20%, #16213e 0%, #0b1220 60%, #0b1220 100%);
+      color: var(--text);
+    }
+    header {
+      text-align: center;
+      padding: 48px 16px 16px;
+    }
+    h1 {
+      font-size: 48px;
+      margin: 0;
+      letter-spacing: 1px;
+      background: linear-gradient(90deg, #4cc3ff, #9d7bff);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      text-shadow: 0 0 18px rgba(76,195,255,0.35);
+    }
+    .subtitle {
+      margin-top: 8px;
+      color: var(--muted);
+      font-size: 16px;
+    }
+    .nav {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      padding: 24px 16px 40px;
+      flex-wrap: wrap;
+    }
+    .btn {
+      appearance: none;
+      border: 1px solid #254061;
+      color: var(--text);
+      background: linear-gradient(180deg, #1a253b 0%, #121a2b 100%);
+      padding: 12px 18px;
+      border-radius: 10px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform .06s ease, box-shadow .2s ease, border-color .2s ease;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.35), inset 0 0 0 rgba(255,255,255,0.06);
+    }
+    .btn:hover {
+      transform: translateY(-1px);
+      border-color: #3a6ea9;
+      box-shadow: 0 12px 36px rgba(0,0,0,0.45), 0 0 12px rgba(76,195,255,0.20);
+    }
+    .btn:active {
+      transform: translateY(0px) scale(0.995);
+    }
+    .btn.primary {
+      border-color: #3a6ea9;
+      background: linear-gradient(180deg, #1f3352 0%, #13223a 100%);
+    }
+    main {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 0 16px 60px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid #223454;
+      border-radius: 14px;
+      box-shadow: 0 18px 50px rgba(0,0,0,0.45);
+      overflow: hidden;
+    }
+    .card header {
+      padding: 18px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: linear-gradient(180deg, #16213e 0%, #121a2b 100%);
+      border-bottom: 1px solid #223454;
+    }
+    .card h2 {
+      margin: 0;
+      font-size: 20px;
+      letter-spacing: 0.3px;
+    }
+    .section {
+      display: none;
+      margin-top: 8px;
+    }
+    .section.active {
+      display: block;
+      animation: fadeIn .25s ease;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    /* Radar */
+    #radarMap {
+      width: 100%;
+      height: 65vh;
+    }
+    .toolbar {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    .badge {
+      display: inline-block;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    /* Forecast */
+    .forecast-form {
+      display: grid;
+      grid-template-columns: 1fr 1fr auto;
+      gap: 12px;
+      padding: 16px;
+      border-bottom: 1px solid #223454;
+      background: #10172a;
+    }
+    .input {
+      background: #0d1426;
+      border: 1px solid #223454;
+      color: var(--text);
+      border-radius: 10px;
+      padding: 10px 12px;
+      outline: none;
+      transition: border-color .2s ease, box-shadow .2s ease;
+    }
+    .input:focus {
+      border-color: #3a6ea9;
+      box-shadow: 0 0 0 4px rgba(76,195,255,0.15);
+    }
+    .status {
+      padding: 10px 16px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+    .forecast-results {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+      gap: 12px;
+      padding: 16px;
+    }
+    .period {
+      background: #0d1426;
+      border: 1px solid #223454;
+      border-radius: 12px;
+      padding: 12px;
+    }
+    .period h4 {
+      margin: 0 0 6px;
+      font-size: 16px;
+    }
+    .meta {
+      font-size: 13px;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+    .error {
+      color: var(--danger);
+    }
+    .ok {
+      color: var(--success);
+    }
+    footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 12px;
+      padding: 22px;
+    }
+    .attribution {
+      margin-top: 10px;
+      opacity: 0.9;
+    }
+    @media (max-width: 640px) {
+      .forecast-form {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Storm Watcher</h1>
+    <div class="subtitle">Hyper-local radar and NWS forecasts at your fingertips.</div>
+    <div class="nav">
+      <button class="btn primary" id="btnHome">Home</button>
+      <button class="btn" id="btnRadar">Radar</button>
+      <button class="btn" id="btnForecast">Local forecast</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- Home screen -->
+    <section id="home" class="section active">
+      <div class="card">
+        <header>
+          <h2>Home</h2>
+          <div class="badge">Welcome</div>
+        </header>
+        <div style="padding: 18px 20px;">
+          <p>Choose a view:</p>
+          <div style="display:flex; gap:10px; flex-wrap:wrap;">
+            <button class="btn" id="homeGoRadar">Open Radar</button>
+            <button class="btn" id="homeGoForecast">Open Local Forecast</button>
+          </div>
+          <div class="attribution">
+            Data sources: NOAA/NWS (api.weather.gov, nowCOAST tiles). Geocoding by OpenStreetMap Nominatim (with attribution).
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Radar screen -->
+    <section id="radar" class="section">
+      <div class="card">
+        <header>
+          <h2>Radar</h2>
+          <div class="toolbar">
+            <span class="badge">Layer:</span>
+            <button class="btn" id="btnReflectivity">Reflectivity</button>
+            <button class="btn" id="btnVelocity">Velocity</button>
+            <button class="btn" id="btnLocate">Locate me</button>
+          </div>
+        </header>
+        <div id="radarMap"></div>
+      </div>
+      <footer>
+        Radar tiles via NOAA nowCOAST. Map © Leaflet. Use responsibly; products may be delayed or unavailable during outages.
+      </footer>
+    </section>
+
+    <!-- Forecast screen -->
+    <section id="forecast" class="section">
+      <div class="card">
+        <header>
+          <h2>Local forecast</h2>
+          <div class="badge">NWS zone/grid forecast</div>
+        </header>
+
+        <form class="forecast-form" id="forecastForm">
+          <input class="input" type="text" id="cityInput" placeholder="City (e.g., Cookeville)" required />
+          <input class="input" type="text" id="stateInput" placeholder="State (2-letter code, e.g., TN)" required />
+          <button class="btn primary" type="submit">Get forecast</button>
+          <div class="status" id="forecastStatus"></div>
+        </form>
+
+        <div class="forecast-results" id="forecastResults"></div>
+      </div>
+      <footer>
+        Forecasts from api.weather.gov. If results look off, try a nearby city or check NWS office pages for updates.
+        <div class="attribution">Geocoding: © OpenStreetMap contributors (Nominatim).</div>
+      </footer>
+    </section>
+  </main>
+
+  <!-- Leaflet JS -->
+  <script
+    src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+    integrity="sha256-o9N1jE2cGZ8r3L4gkG6QvVbZ9O8N4PaYx3G5S2Q6XQ0="
+    crossorigin=""
+  ></script>
+  <script>
+    // Simple view switching
+    const sections = {
+      home: document.getElementById('home'),
+      radar: document.getElementById('radar'),
+      forecast: document.getElementById('forecast')
+    };
+    function show(id) {
+      Object.values(sections).forEach(s => s.classList.remove('active'));
+      sections[id].classList.add('active');
+    }
+    document.getElementById('btnHome').addEventListener('click', () => show('home'));
+    document.getElementById('btnRadar').addEventListener('click', () => show('radar'));
+    document.getElementById('btnForecast').addEventListener('click', () => show('forecast'));
+    document.getElementById('homeGoRadar').addEventListener('click', () => show('radar'));
+    document.getElementById('homeGoForecast').addEventListener('click', () => show('forecast'));
+
+    // --- Radar map using NOAA nowCOAST tiled layers ---
+    // Reflectivity and Velocity endpoints (time-enabled tiles show latest by default)
+    const TILE_REFLECTIVITY =
+      'https://nowcoast.noaa.gov/arcgis/rest/services/radar/radar_base_reflectivity_time/MapServer/tile/{z}/{y}/{x}';
+    const TILE_VELOCITY =
+      'https://nowcoast.noaa.gov/arcgis/rest/services/radar/radar_radial_velocity_time/MapServer/tile/{z}/{y}/{x}';
+
+    // Base map (dark)
+    const TILE_BASE =
+      'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png';
+
+    let map = L.map('radarMap', {
+      center: [36.1627, -86.7816], // Default to TN area (Nashville)
+      zoom: 7,
+      minZoom: 3,
+      maxZoom: 12,
+      zoomControl: true
+    });
+
+    const baseLayer = L.tileLayer(TILE_BASE, {
+      attribution: '&copy; OpenStreetMap &copy; CARTO',
+      subdomains: 'abcd'
+    }).addTo(map);
+
+    const reflectivityLayer = L.tileLayer(TILE_REFLECTIVITY, {
+      opacity: 0.85,
+      attribution: 'NOAA nowCOAST'
+    });
+
+    const velocityLayer = L.tileLayer(TILE_VELOCITY, {
+      opacity: 0.85,
+      attribution: 'NOAA nowCOAST'
+    });
+
+    // Start with reflectivity
+    reflectivityLayer.addTo(map);
+
+    // Keep references to radar buttons to reflect active state
+    const btnReflectivity = document.getElementById('btnReflectivity');
+    const btnVelocity = document.getElementById('btnVelocity');
+
+    function setRadarLayer(which) {
+      if (which === 'reflectivity') {
+        map.removeLayer(velocityLayer);
+        reflectivityLayer.addTo(map);
+        btnReflectivity.classList.add('primary');
+        btnVelocity.classList.remove('primary');
+        btnReflectivity.setAttribute('aria-pressed', 'true');
+        btnVelocity.setAttribute('aria-pressed', 'false');
+      } else {
+        map.removeLayer(reflectivityLayer);
+        velocityLayer.addTo(map);
+        btnVelocity.classList.add('primary');
+        btnReflectivity.classList.remove('primary');
+        btnVelocity.setAttribute('aria-pressed', 'true');
+        btnReflectivity.setAttribute('aria-pressed', 'false');
+      }
+    }
+
+    document.getElementById('btnReflectivity').addEventListener('click', () => setRadarLayer('reflectivity'));
+    document.getElementById('btnVelocity').addEventListener('click', () => setRadarLayer('velocity'));
+
+    // Locate user to center the radar map (permission required)
+    let locateMarker = null;
+    document.getElementById('btnLocate').addEventListener('click', () => {
+      if (!navigator.geolocation) return alert('Geolocation not supported in this browser.');
+      navigator.geolocation.getCurrentPosition(
+        pos => {
+          const { latitude, longitude } = pos.coords;
+          map.setView([latitude, longitude], 9);
+          // Remove previous marker if any
+          if (locateMarker) map.removeLayer(locateMarker);
+          locateMarker = L.circleMarker([latitude, longitude], {
+            radius: 6,
+            color: '#4cc3ff',
+            fillColor: '#4cc3ff',
+            fillOpacity: 0.8
+          }).addTo(map).bindPopup('You are here').openPopup();
+        },
+        err => {
+          alert('Could not get your location.');
+          console.error(err);
+        },
+        { enableHighAccuracy: true, timeout: 8000, maximumAge: 30000 }
+      );
+    });
+
+    // --- Forecast via NWS API ---
+    const form = document.getElementById('forecastForm');
+    const cityInput = document.getElementById('cityInput');
+    const stateInput = document.getElementById('stateInput');
+    const statusEl = document.getElementById('forecastStatus');
+    const resultsEl = document.getElementById('forecastResults');
+
+    async function fetchForecast(city, state) {
+      statusEl.textContent = 'Looking up location…';
+      statusEl.className = 'status';
+
+      // Geocode with OpenStreetMap Nominatim
+      const q = encodeURIComponent(`${city}, ${state}, USA`);
+      // Per Nominatim usage policy, include a contact email. Replace with your address.
+      const NOMINATIM_EMAIL = 'wxguy1568@gmail.com';
+      const nominatimURL = `https://nominatim.openstreetmap.org/search?q=${q}&format=json&limit=1&countrycodes=us&email=${encodeURIComponent(NOMINATIM_EMAIL)}`;
+
+      let lat, lon, displayName;
+      try {
+        // Browsers don't allow setting a custom User-Agent header; do not include it.
+        const geoRes = await fetch(nominatimURL, { headers: { 'Accept-Language': 'en' } });
+        const geoData = await geoRes.json();
+        if (!geoData?.length) {
+          statusEl.innerHTML = 'No match found. Try a nearby city or verify spelling.';
+          statusEl.className = 'status error';
+          return;
+        }
+        lat = parseFloat(geoData[0].lat);
+        lon = parseFloat(geoData[0].lon);
+        displayName = geoData[0].display_name;
+      } catch (e) {
+        console.error(e);
+        statusEl.innerHTML = 'Geocoding failed. Please try again.';
+        statusEl.className = 'status error';
+        return;
+      }
+
+      statusEl.textContent = 'Contacting NWS…';
+
+      // NWS points -> forecast URL
+      let forecastURL, office, gridX, gridY;
+      try {
+        // NWS expects a contact header but browsers cannot set User-Agent. If you need
+        // to include contact info, proxy this request server-side.
+        const pointsRes = await fetch(`https://api.weather.gov/points/${lat},${lon}`, { headers: { 'Accept': 'application/ld+json' } });
+        if (!pointsRes.ok) throw new Error('NWS points lookup failed');
+        const pointsData = await pointsRes.json();
+        forecastURL = pointsData?.properties?.forecast;
+        office = pointsData?.properties?.cwa;
+        gridX = pointsData?.properties?.gridX;
+        gridY = pointsData?.properties?.gridY;
+        if (!forecastURL) throw new Error('No forecast URL returned');
+      } catch (e) {
+        console.error(e);
+        statusEl.innerHTML = 'NWS points lookup failed. Try again later.';
+        statusEl.className = 'status error';
+        return;
+      }
+
+      statusEl.textContent = 'Getting forecast periods…';
+
+      try {
+        // Request forecast (no custom User-Agent in browser)
+        const fcRes = await fetch(forecastURL);
+        if (!fcRes.ok) throw new Error('Forecast request failed');
+        const fcData = await fcRes.json();
+        const periods = fcData?.properties?.periods || [];
+        resultsEl.innerHTML = '';
+
+        // Header (safe textContent usage)
+        const header = document.createElement('div');
+        header.className = 'status ok';
+        const locLine = document.createElement('div');
+        locLine.textContent = `Location: ${displayName.split(',').slice(0, 3).join(', ')}`;
+        const officeLine = document.createElement('div');
+        officeLine.textContent = `NWS Office: ${office} • Grid: ${gridX}, ${gridY}`;
+        header.appendChild(locLine);
+        header.appendChild(officeLine);
+        resultsEl.appendChild(header);
+
+        periods.forEach(p => {
+          const card = document.createElement('div');
+          card.className = 'period';
+          const title = document.createElement('h4');
+          title.textContent = p.name || '';
+          const meta = document.createElement('div');
+          meta.className = 'meta';
+          // prefer shortForecast, fallback to detailedForecast
+          const shortOrDetailed = p.shortForecast || p.detailedForecast || '';
+          meta.textContent = `${shortOrDetailed} • Wind: ${p.windSpeed || ''} ${p.windDirection || ''}`.trim();
+          const detail = document.createElement('div');
+          detail.textContent = p.detailedForecast || p.shortForecast || '';
+          const temp = document.createElement('div');
+          temp.className = 'meta';
+          temp.textContent = `Temp: ${p.temperature || ''} ${p.temperatureUnit || ''}`;
+          card.appendChild(title);
+          card.appendChild(meta);
+          card.appendChild(detail);
+          card.appendChild(temp);
+          resultsEl.appendChild(card);
+        });
+
+        if (!periods.length) {
+          resultsEl.innerHTML = '<div class="status">No forecast periods returned.</div>';
+        }
+
+        statusEl.textContent = 'Done.';
+        statusEl.className = 'status ok';
+      } catch (e) {
+        console.error(e);
+        statusEl.innerHTML = 'Failed to retrieve forecast. Try again later.';
+        statusEl.className = 'status error';
+      }
+    }
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const city = cityInput.value.trim();
+      const state = stateInput.value.trim().toUpperCase();
+      if (!city || !state || state.length !== 2) {
+        statusEl.textContent = 'Please enter a city and 2-letter state code.';
+        statusEl.className = 'status error';
+        return;
+        }
+      resultsEl.innerHTML = '';
+      fetchForecast(city, state);
+    });
+  </script>
+</body>
+</html>
+
